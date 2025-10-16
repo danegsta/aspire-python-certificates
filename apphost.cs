@@ -18,18 +18,23 @@ var bundle = builder.AddCertificateAuthorityCollection("system")
 var pg = builder.AddPostgres("pg").AddDatabase("todos");
 var cache = builder.AddRedis("cache");
 
-var ping = builder.AddProject<Ping>("ping");
+var ping = builder.AddProject<Ping>("ping")
+    .WithExternalHttpEndpoints();
 
 #pragma warning disable ASPIREHOSTINGPYTHON001
 var api = builder
     .AddPythonModule("api", "./api", "uvicorn")
+    .WithUvEnvironment()
     .WithArgs("app:app", "--host", "{{- addressForServing \"api\" }}", "--port", "{{- portForServing \"api\" }}")
     .WithHttpEndpoint(port: 8000)
     .WithCertificateAuthorityCollection(bundle)
     .WithCustomCertificateAuthoritiesScope(CustomCertificateAuthoritiesScope.Override)
     .WithReference(pg)
+    .WaitFor(pg)
     .WithReference(cache)
+    .WaitFor(cache)
     .WithReference(ping)
+    .WaitFor(ping)
     .WithExecutableCertificateTrustCallback(ctx =>
         {
             if (ctx.Scope == CustomCertificateAuthoritiesScope.Append)
